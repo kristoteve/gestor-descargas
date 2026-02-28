@@ -1,42 +1,43 @@
-# Optimized Implementation for Faster Downloads
+# Download Script v5.1
 
-"""
-This is the optimized version of descargar_vod_v2.py
-Improvements are added to enhance download speeds.
-"""
+import subprocess
+import time
 
-import requests
-import threading
-
-class Downloader:
-    def __init__(self, url):
+class DownloadManager:
+    def __init__(self, url, output):
         self.url = url
+        self.output = output
+        self.connections = 16
+        self.chunk_size = "5M"
+        self.concurrent_fragments = 12
+        self.buffer_size = "32K"
+        self.start_time = None
 
-    def download_chunk(self, start, end, chunk_num):
-        headers = {'Range': f'bytes={start}-{end}'}
-        response = requests.get(self.url, headers=headers, stream=True)
-        # Logic to save the chunk to a file or a buffer goes here
-        print(f'Downloaded chunk {chunk_num} from {start} to {end}')
+    def start_timer(self):
+        self.start_time = time.time()
 
-    def start_download(self, num_chunks=4):
-        response = requests.head(self.url)
-        file_size = int(response.headers['Content-Length'])
-        chunk_size = file_size // num_chunks
+    def speed_monitor(self):
+        elapsed_time = time.time() - self.start_time
+        print(f"Elapsed Time: {elapsed_time:.2f} seconds")
 
-        threads = []
-        for i in range(num_chunks):
-            start = i * chunk_size
-            end = start + chunk_size - 1 if i < num_chunks - 1 else file_size - 1
-            thread = threading.Thread(target=self.download_chunk, args=(start, end, i))
-            threads.append(thread)
-            thread.start()
+    def download(self):
+        self.start_timer()
+        print(f"Starting download of {self.url}...")
+        command = [
+            'aria2c',
+            f'--max-connection-per-server={self.connections}',
+            f'--split={self.concurrent_fragments}',
+            f'--min-split-size={self.chunk_size}',
+            f'--max-concurrent-downloads={self.connections}',
+            f'--buffer-size={self.buffer_size}',
+            '--enable-http-pipelining',
+            '--enable-async-dns',
+            self.url,
+            '-d', self.output
+        ]
+        subprocess.call(command)
+        self.speed_monitor()
 
-        for thread in threads:
-            thread.join()
-        print('Download completed!')
-
-# Example usage
 if __name__ == '__main__':
-    url = 'http://example.com/samplefile.zip'  # Replace with your file URL
-    downloader = Downloader(url)
-    downloader.start_download()
+    downloader = DownloadManager('http://example.com/file.zip', './downloads')
+    downloader.download()
